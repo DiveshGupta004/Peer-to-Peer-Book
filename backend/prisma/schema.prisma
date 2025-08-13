@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String?
+  photoUrl  String?
+  role      Role     @default(USER)
+  isBanned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  books            Book[]
+  sentRequests     Request[] @relation("BorrowerRequests")
+  receivedRequests Request[] @relation("OwnerRequests")
+  chats            Chat[]    @relation("UserChats") 
+  messages         Message[]
+  reviewsGiven     Review[]  @relation("Reviewer")
+  reviewsReceived  Review[]  @relation("Reviewee")
+}
+
+model Book {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  title       String
+  description String
+  category    Category
+  author      String
+  imageUrl    String?
+  location    Json
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id])
+  isAvailable Boolean  @default(true)
+  isDeleted   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requests Request[]
+
+  @@index([ownerId])
+  @@index([category])
+}
+
+model Request {
+  id         String        @id @default(uuid())
+  bookId     String
+  book       Book          @relation(fields: [bookId], references: [id])
+  borrowerId String
+  borrower   User          @relation("BorrowerRequests", fields: [borrowerId], references: [id])
+  ownerId    String
+  owner      User          @relation("OwnerRequests", fields: [ownerId], references: [id])
+  status     RequestStatus @default(PENDING)
+  expiresAt  DateTime?
+  isDeleted  Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  chat Chat?
+
+  @@index([borrowerId])
+  @@index([ownerId])
+}
+
+model Chat {
+  id           String    @id @default(uuid())
+  requestId    String    @unique
+  request      Request   @relation(fields: [requestId], references: [id])
+  participants User[]    @relation("UserChats") // ✅ fixed: matches User.chats
+  messages     Message[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  chatId    String
+  chat      Chat      @relation(fields: [chatId], references: [id])
+  senderId  String
+  sender    User      @relation(fields: [senderId], references: [id])
+  content   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  reviewerId String
+  reviewer   User     @relation("Reviewer", fields: [reviewerId], references: [id])
+  revieweeId String
+  reviewee   User     @relation("Reviewee", fields: [revieweeId], references: [id])
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Category {
+  EDUCATION
+  FICTION
+  EXAM_PREP
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  RETURNED
+}
